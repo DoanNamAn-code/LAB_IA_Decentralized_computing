@@ -65,7 +65,7 @@ Khác với mô hình hỏi – đáp trực tiếp (Client – Server) của HT
 ## 6. Bốn cơ chế quản lý trạng thái & Độ tin cậy nâng cao
 
 ### 6.1. Keep-Alive & `PINGREQ` / `PINGRESP`
-* Khi kết nối, Client thỏa thuận với Broker một khoảng thời gian `Keep-Alive` (ví dụ `60` giây). Nếu trong khoảng thời gian này Client không gửi dữ liệu nào, nó tự động gửi gói `PINGREQ` (nặng đúng 2 byte) và Broker phản hồi bằng `PINGRESP`.
+* Khi kết nối, Client thỏa thuận với Broker một khoảng thời gian `Keep-Alive` (ví dụ `60` giây) nó tự động gửi gói `PINGREQ` (nặng đúng 2 byte) và Broker phản hồi bằng `PINGRESP`.
 * Nếu quá $1.5 \times \text{Keep-Alive}$ (`90` giây) mà Broker không nhận được bất kỳ gói tin hay tín hiệu ping nào, Broker sẽ kết luận Client đã mất kết nối đột ngột và đóng phiên làm việc.
 
 ### 6.2. Retained Message (Tin nhắn lưu giữ)
