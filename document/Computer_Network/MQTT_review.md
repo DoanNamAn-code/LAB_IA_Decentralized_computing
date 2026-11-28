@@ -58,8 +58,7 @@ Khác với mô hình hỏi – đáp trực tiếp (Client – Server) của HT
 | **QoS 1** | *At least once* (Ít nhất 1 lần) | `PUBLISH` $\rightarrow$ Bên nhận trả về **`PUBACK`**. Nếu quá hạn chưa nhận `PUBACK`, bên gửi lưu bản sao và gửi lại (bật cờ `DUP = 1`). | Đảm bảo **không mất tin**, nhưng **có thể nhận trùng** nếu gói `PUBACK` bị thất lạc trên đường về. Mức chuẩn phổ biến nhất thực tế. |
 | **QoS 2** | *Exactly once* (Chính xác 1 lần) | Bắt tay **4 bước**: `PUBLISH` $\rightarrow$ `PUBREC` (đã nhận) $\rightarrow$ `PUBREL` (xác nhận xả) $\rightarrow$ `PUBCOMP` (hoàn tất). | Đảm bảo tin tới đích **đúng 1 lần duy nhất**, không mất và không trùng. Độ trễ cao nhất và tốn tài nguyên nhất (dùng cho lệnh kích hoạt quan trọng). |
 
-* **Quy tắc hạ cấp QoS:** Quá trình truyền tin được tách làm 2 chặng độc lập (Chặng 1: `Publisher` $\rightarrow$ `Broker`; Chặng 2: `Broker` $\rightarrow$ `Subscriber`). Mức QoS thực tế áp dụng ở chặng 2 sẽ là giá trị nhỏ hơn giữa QoS lúc gửi lên và QoS tối đa lúc đăng ký:
-  $$\text{QoS}_{\text{thực tế}} = \min(\text{QoS}_{\text{Publish}}, \text{QoS}_{\text{Subscribe}})$$
+* **Quy tắc hạ cấp QoS:** Quá trình truyền tin được tách làm 2 chặng độc lập (Chặng 1: `Publisher` $\rightarrow$ `Broker`; Chặng 2: `Broker` $\rightarrow$ `Subscriber`). Mức QoS thực tế áp dụng ở chặng 2 sẽ là giá trị nhỏ hơn giữa QoS lúc gửi lên và QoS tối đa lúc đăng ký
 
 ---
 
