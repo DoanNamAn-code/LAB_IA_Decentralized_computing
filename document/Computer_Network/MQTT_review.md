@@ -92,7 +92,7 @@ Khác với mô hình hỏi – đáp trực tiếp (Client – Server) của HT
 
 ### 7.2. Tại sao MQTT tối ưu cho giao tiếp hai chiều?
 * Các vi điều khiển như ESP32 thường nằm sau Router Wi-Fi (bị chặn bởi tường lửa NAT), khiến Server bên ngoài không thể tự ý mở kết nối tới địa chỉ IP nội bộ của mạch.
-* Với MQTT, chính ESP32 chủ động mở một đường hầm TCP đi ra Broker và duy trì liên tục 24/7 bằng cơ chế `Keep-Alive`. Nhờ đường truyền hai chiều đã mở sẵn này, Server có thể đẩy lệnh điều khiển xuống ESP32 bất cứ lúc nào với độ trễ chỉ vài mili-giây mà ESP32 không cần liên tục gửi yêu cầu thăm dò.
+* Với MQTT, chính ESP32 chủ động mở một đường hầm TCP đi ra Broker và duy trì liên tục 24/7. Nhờ đường truyền hai chiều đã mở sẵn này, Server có thể đẩy lệnh điều khiển xuống ESP32 bất cứ lúc nào với độ trễ chỉ vài mili-giây mà ESP32 không cần liên tục gửi yêu cầu thăm dò.
 
 ---
 
