@@ -8,7 +8,7 @@ void init(ring_buffer *rb){
 }
 bool rb_push(ring_buffer *rb, camera_fb_t *item){
     if(item == NULL) return false;
-    if (rb->mutex == NULL || rb == NULL){
+    if (rb == NULL || rb->mutex == NULL){
         esp_camera_fb_return(item);
         return false;
     }
@@ -29,7 +29,7 @@ bool rb_push(ring_buffer *rb, camera_fb_t *item){
 }
 bool rb_push_over(ring_buffer *rb, camera_fb_t *item){
     if(item == NULL) return false;
-    if (rb->mutex == NULL || rb == NULL){
+    if (rb == NULL || rb->mutex == NULL){
         esp_camera_fb_return(item);
         return false;
     }

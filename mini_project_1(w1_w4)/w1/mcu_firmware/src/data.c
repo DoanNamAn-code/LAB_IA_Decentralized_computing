@@ -14,13 +14,16 @@ static const char *TAG = "RING_PUSH";
 //     }
 //}
 void get_camera_data(void *pvParameters){
-    ring_buffer *sensor_buffer = (ring_buffer*) pvParameters;
-    camera_fb_t *fb = esp_camera_fb_get();
-    while(1){
-        if(rb_push(sensor_buffer, fb)){
-            ESP_LOGI(TAG, "Push dữ liệu vào ring thành công");
-        } else {
-            vTaskDelay(pdMS_TO_TICKS(200));
+    ring_buffer *sensor_buffer = (ring_buffer *)pvParameters;
+    while (1) {
+        camera_fb_t *fb = esp_camera_fb_get();
+        if (!fb) {
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
         }
+        if (rb_push(sensor_buffer, fb)) {
+            ESP_LOGI(TAG, "Push du lieu vao ring thanh cong");
+        } 
+        vTaskDelay(pdMS_TO_TICKS(200));
     }
 }

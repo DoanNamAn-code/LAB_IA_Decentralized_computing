@@ -1,9 +1,12 @@
 #include "connection.h"
+
 static const char *TAG = "MQTT_CLIENT";
 
 static esp_mqtt_client_handle_t mqtt_client = NULL;
 static EventGroupHandle_t mqtt_event_group = NULL;
+
 #define MQTT_CONNECTED_BIT BIT0
+#define CAPTURE_CMD_BIT    BIT1
 
 static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_t event_id, void *event_data) {
     esp_mqtt_event_handle_t event = (esp_mqtt_event_handle_t)event_data;
@@ -13,7 +16,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             ESP_LOGI(TAG, "Da ket noi toi MQTT Broker!");
             xEventGroupSetBits(mqtt_event_group, MQTT_CONNECTED_BIT);
 
-            // Báo trạng thái online (Retain = 1) và đăng ký kênh nhận lệnh từ Server
+            // Báo trạng thái online (Retain = 1) và đăng ký kênh nhận lệnh từ PC
             esp_mqtt_client_publish(mqtt_client, TOPIC_CAM_STATUS, "online", 0, 1, 1);
             esp_mqtt_client_subscribe(mqtt_client, TOPIC_CAM_CMD, 1);
             break;
@@ -24,10 +27,14 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
             break;
 
         case MQTT_EVENT_DATA:
-            // Nhận lệnh điều khiển từ Server đẩy xuống
             ESP_LOGI(TAG, "Nhan lenh [%.*s]: %.*s",
                      event->topic_len, event->topic,
                      event->data_len, event->data);
+
+            // Nếu nhận lệnh "CAPTURE" từ PC -> bật cờ kích hoạt chụp 1 tấm
+            if (event->data_len >= 7 && strncmp(event->data, "CAPTURE", 7) == 0) {
+                xEventGroupSetBits(mqtt_event_group, CAPTURE_CMD_BIT);
+            }
             break;
 
         case MQTT_EVENT_ERROR:
@@ -40,14 +47,16 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 }
 
 void mqtt_app_start(void) {
-    mqtt_event_group = xEventGroupCreate();
+    if (mqtt_event_group == NULL) {
+        mqtt_event_group = xEventGroupCreate();
+    }
 
-    // Chờ có Wi-Fi và nhận IP xong mới khởi động MQTT Client
-    xEventGroupWaitBits(wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, portMAX_DELAY);
+    // Chờ Wi-Fi tối đa 10s để không treo luồng app_main
+    xEventGroupWaitBits(wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, pdMS_TO_TICKS(10000));
 
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker.address.uri = MQTT_BROKER_URI,
-        .credentials.client_id = "esp32_cam_01",
+        .credentials.client_id = "esp32_ov7670_01",
         .session.keepalive = 15,
         .session.last_will = {
             .topic = TOPIC_CAM_STATUS,
@@ -57,10 +66,15 @@ void mqtt_app_start(void) {
             .retain = 1,
         },
         .buffer.size = 1024,
-        .buffer.out_size = 4096, // Tăng bộ đệm xuất Socket để đẩy ảnh lớn nhanh hơn
+        .buffer.out_size = 20480, // Đủ chứa trọn 1 frame QQVGA Grayscale (19,200 bytes)
     };
 
     mqtt_client = esp_mqtt_client_init(&mqtt_cfg);
+    if (mqtt_client == NULL) {
+        ESP_LOGE(TAG, "Khong the khoi tao MQTT Client!");
+        return;
+    }
+
     esp_mqtt_client_register_event(mqtt_client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL);
     esp_mqtt_client_start(mqtt_client);
 }
@@ -70,13 +84,14 @@ void mqtt_publish_task(void *pvParameters) {
     camera_fb_t *fb = NULL;
 
     while (1) {
-        // 1. Chỉ chạy khi đồng thời có Wi-Fi và đã bắt tay xong với Broker
+        // 1. Đợi có Wi-Fi, đã nối Broker VÀ nhận được lệnh "CAPTURE" từ PC
+        // (pdTRUE ở tham số thứ 3 giúp tự động xóa CAPTURE_CMD_BIT ngay sau khi nhận lệnh)
         xEventGroupWaitBits(wifi_event_group, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, portMAX_DELAY);
-        xEventGroupWaitBits(mqtt_event_group, MQTT_CONNECTED_BIT, pdFALSE, pdTRUE, portMAX_DELAY);
+        xEventGroupWaitBits(mqtt_event_group, MQTT_CONNECTED_BIT | CAPTURE_CMD_BIT, pdTRUE, pdTRUE, portMAX_DELAY);
+        xEventGroupSetBits(mqtt_event_group, MQTT_CONNECTED_BIT); // Giữ lại bit trạng thái kết nối MQTT
 
-        // 2. Rút con trỏ khung hình từ ring_buffer
-        if (rb_pop(cam_buffer, &fb)) {
-            // Dùng QoS = 0 để bắn trực tiếp từ fb->buf mà không nhân bản 150 KB vào RAM outbox
+        // 2. Lấy khung hình mới nhất từ ring_buffer và bắn lên PC
+        if (rb_pop(cam_buffer, &fb) && fb != NULL) {
             int msg_id = esp_mqtt_client_publish(
                 mqtt_client,
                 TOPIC_CAM_IMAGE,
@@ -87,16 +102,15 @@ void mqtt_publish_task(void *pvParameters) {
             );
 
             if (msg_id >= 0) {
-                ESP_LOGI(TAG, "Publish anh thanh cong (%zu bytes)", fb->len);
+                ESP_LOGI(TAG, "Da chup va gui anh theo lenh (%zu bytes)", fb->len);
             } else {
-                ESP_LOGE(TAG, "Publish anh that bai (ma loi: %d)", msg_id);
+                ESP_LOGE(TAG, "Gui anh that bai (ma loi: %d)", msg_id);
             }
 
-            // 3. Bắt buộc trả buffer về cho driver camera tái sử dụng
             esp_camera_fb_return(fb);
             fb = NULL;
         } else {
-            vTaskDelay(pdMS_TO_TICKS(50));
+            ESP_LOGW(TAG, "Ring buffer dang trong, chua co anh de gui!");
         }
     }
 }

@@ -23,12 +23,23 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 1.3.2
+  espressif/mqtt:
+    component_hash: fb18bc3b65aa8c94693a9811ffc322cca8a65d92d5ec84983d3e385080e3969c
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.1.0
   idf:
     source:
       type: idf
     version: 6.1.0
 direct_dependencies:
 - espressif/esp32-camera
-manifest_hash: 31d09537f19a9cfca82857e16d2936d69fa135ef4f762e7c4ef78762aa27ce2c
+- espressif/mqtt
+manifest_hash: 1d281336043df4756a441640393576edf5b00e2d9dbd8a60457c85e7dcfcfb2a
 target: esp32
 version: 3.0.0

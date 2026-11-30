@@ -5,13 +5,13 @@
 #include "base_lib.h"
 
 //TCP-only
-#define SERVER_IP "192.168.2.11"
+#define SERVER_IP "192.168.2.9"
 #define SERVERPORT 5000
 //HTTP
 #define SERVER_URL "ancsad"
 //MQTT
-#define MQTT_BROKER_URI   "mqtt://192.168.1.10:1883"  
-#define TOPIC_CAM_IMAGE   "lab/cam/image"
+#define MQTT_BROKER_URI   "mqtt://192.168.2.9:1883"  
+#define TOPIC_CAM_IMAGE   "team_ia/doi2/esp32cam/image"
 #define TOPIC_CAM_STATUS  "lab/cam/status"
 #define TOPIC_CAM_CMD     "lab/cam/cmd"
 
@@ -24,6 +24,7 @@ extern EventGroupHandle_t wifi_event_group;
 void tcp_client_task(void *pvParameters);
 void wifi_init_sta(void);
 void http_client_task(void* pvParameters);
-
+void mqtt_app_start(void);
+void mqtt_publish_task(void *pvParameters);
 
 #endif

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32-CAM Live MQTT Monitor</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --primary: #2563eb;
+            --green: #16a34a;
+            --red: #dc2626;
+            --amber: #d97706;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px;
+        }
+        .container {
+            width: 100%;
+            max-width: 980px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        header {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        header h1 { font-size: 1.15rem; font-weight: 700; }
+        .sub-title { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+        .badges { display: flex; gap: 10px; flex-wrap: wrap; }
+        .badge {
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            background: #334155;
+        }
+        .badge.ok { background: rgba(22, 163, 74, 0.2); color: #4ade80; border: 1px solid #16a34a; }
+        .badge.err { background: rgba(220, 38, 38, 0.2); color: #f87171; border: 1px solid #dc2626; }
+
+        .main-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .main-card { grid-template-columns: 1fr; }
+        }
+
+        .viewer {
+            background: #020617;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            aspect-ratio: 4 / 3;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+        .viewer img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            transition: transform 0.2s;
+        }
+        .rotated { transform: rotate(180deg); }
+        .placeholder {
+            color: var(--muted);
+            text-align: center;
+            padding: 20px;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .meta-box {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.9rem;
+        }
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            border-bottom: 1px dashed #1e293b;
+            padding-bottom: 6px;
+        }
+        .meta-row:last-child { border-bottom: none; padding-bottom: 0; }
+        .meta-label { color: var(--muted); white-space: nowrap; }
+        .meta-val { font-weight: 600; color: #e2e8f0; text-align: right; word-break: break-all; }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button {
+            padding: 11px 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: white;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+        button:active { transform: scale(0.98); }
+        .btn-pause { background: var(--amber); width: 100%; }
+        .btn-resume { background: var(--green); width: 100%; }
+        .btn-sec { background: #334155; }
+        .btn-save { background: var(--primary); }
+        .toast {
+            font-size: 0.85rem;
+            color: #38bdf8;
+            min-height: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>📡 ESP32-CAM MQTT LIVE MONITOR</h1>
+            <div class="sub-title">Topic: <code>esp32cam/cam01/image</code> • Tự động cập nhật mỗi 5 giây</div>
+        </div>
+        <div class="badges">
+            <span id="badge-broker" class="badge err">Broker: OFFLINE</span>
+            <span id="badge-esp" class="badge err">ESP32-CAM: CHỜ DỮ LIỆU</span>
+        </div>
+    </header>
+
+    <div class="main-card">
+        <div class="viewer">
+            <div id="placeholder" class="placeholder">
+                Đang chờ ESP32-CAM tự động gửi khung hình đầu tiên...<br>
+                (Chu kỳ tự động: <b>5 giây / ảnh</b>)
+            </div>
+            <img id="cam-img" src="" alt="ESP32-CAM Frame" style="display: none;">
+        </div>
+
+        <div class="sidebar">
+            <div class="meta-box">
+                <div class="meta-row"><span class="meta-label">Thiết bị:</span><span id="m-dev" class="meta-val">---</span></div>
+                <div class="meta-row"><span class="meta-label">Frame đã nhận:</span><span id="m-id" class="meta-val">0</span></div>
+                <div class="meta-row"><span class="meta-label">Định dạng / Cỡ:</span><span id="m-res" class="meta-val">---</span></div>
+                <div class="meta-row"><span class="meta-label">Dung lượng JPEG:</span><span id="m-jpg" class="meta-val">0 bytes</span></div>
+                <div class="meta-row"><span class="meta-label">Gói JSON gốc:</span><span id="m-json" class="meta-val">0 bytes</span></div>
+                <div class="meta-row"><span class="meta-label">Timestamp ESP32:</span><span id="m-esptime" class="meta-val">---</span></div>
+                <div class="meta-row"><span class="meta-label">Server nhận lúc:</span><span id="m-time" class="meta-val">---</span></div>
+            </div>
+
+            <div class="controls">
+                <button id="btn-toggle-live" class="btn-pause" onclick="togglePause()">⏸ Tạm dừng cập nhật hình</button>
+                <div class="btn-row">
+                    <button class="btn-sec" onclick="toggleRotate()">🔄 Xoay 180°</button>
+                    <button class="btn-save" onclick="saveFrame()">💾 Lưu ảnh về máy</button>
+                </div>
+                <div id="toast" class="toast"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let lastRenderedFrameId = 0;
+    let rotated = false;
+    let isPaused = false;
+
+    function showToast(text) {
+        const el = document.getElementById('toast');
+        el.textContent = text;
+        setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 2500);
+    }
+
+    function togglePause() {
+        isPaused = !isPaused;
+        const btn = document.getElementById('btn-toggle-live');
+        if (isPaused) {
+            btn.textContent = '▶ Tiếp tục cập nhật hình';
+            btn.className = 'btn-resume';
+            showToast('Đã khóa khung hình hiện tại trên Web');
+        } else {
+            btn.textContent = '⏸ Tạm dừng cập nhật hình';
+            btn.className = 'btn-pause';
+            showToast('Đã bật lại cập nhật tự động');
+        }
+    }
+
+    function toggleRotate() {
+        rotated = !rotated;
+        document.getElementById('cam-img').classList.toggle('rotated', rotated);
+    }
+
+    async function saveFrame() {
+        try {
+            const res = await fetch('/api/save', { method: 'POST' });
+            const data = await res.json();
+            if (data.ok) showToast(`Đã lưu: ${data.path}`);
+            else showToast(data.error || 'Chưa có ảnh');
+        } catch (err) {
+            showToast('Lỗi lưu ảnh!');
+        }
+    }
+
+    async function pollState() {
+        try {
+            const res = await fetch('/api/state');
+            const st = await res.json();
+
+            const bBroker = document.getElementById('badge-broker');
+            bBroker.textContent = st.broker_connected ? 'Broker: ONLINE' : 'Broker: OFFLINE';
+            bBroker.className = 'badge ' + (st.broker_connected ? 'ok' : 'err');
+
+            const bEsp = document.getElementById('badge-esp');
+            bEsp.textContent = st.esp32_online ? 'ESP32-CAM: ONLINE' : 'ESP32-CAM: CHỜ DỮ LIỆU';
+            bEsp.className = 'badge ' + (st.esp32_online ? 'ok' : 'err');
+
+            document.getElementById('m-dev').textContent = st.device_id;
+            document.getElementById('m-id').textContent = `#${st.frame_id}`;
+            document.getElementById('m-res').textContent = `${st.format_name} (${st.resolution})`;
+            document.getElementById('m-jpg').textContent = `${st.jpg_bytes_len.toLocaleString()} bytes`;
+            document.getElementById('m-json').textContent = `${st.json_bytes_len.toLocaleString()} bytes`;
+            document.getElementById('m-esptime').textContent = st.esp_timestamp;
+            document.getElementById('m-time').textContent = st.updated_at;
+
+            if (!isPaused && st.frame_id > 0 && st.frame_id !== lastRenderedFrameId) {
+                lastRenderedFrameId = st.frame_id;
+                const img = document.getElementById('cam-img');
+                img.src = `/api/frame?v=${st.frame_id}`;
+                img.style.display = 'block';
+                document.getElementById('placeholder').style.display = 'none';
+            }
+        } catch (e) {}
+    }
+
+    setInterval(pollState, 500);
+    pollState();
+</script>
+
+</body>
+</html>
