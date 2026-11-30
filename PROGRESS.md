@@ -1,4 +1,4 @@
-Tiến trình: 11/88
+Tiến trình: 12/88
 
 | Nội dung kỹ thuật đã hoàn thành | Mục kiến thức trong guideline | Nội dung chi tiết | Nội dung chưa làm cùng mục |
 | :--- | :--- | :--- | :--- |
@@ -10,3 +10,4 @@ Tiến trình: 11/88
 | **Đăng: Soạn file OSI&TCP_IP.md** | **Tuần 1:** Giao thức – Nền tảng mạng | • Mô hình OSI và TCP/IP; địa chỉ IP, DNS, cổng<br>• TCP và UDP khác nhau thế nào; HTTP cơ bản | • Thực hành: bắt gói tin (Wireshark) của một yêu cầu HTTP và một lệnh ping|
 | **Đăng: Xây dựng sensor simulation** | **Tuần 1:** Python-Hướng đối tượng và kiểm thử<br>**Tuần 1:** Go-Interface và kiểm thử | • class, kế thừa, dataclass; ngoại lệ, type hints<br>• Kiểm thử bằng pytest<br>• Thực hành: lớp mô hình hóa thiết bị cảm biến kèm test<br>• Method, interface, composition<br>• go test, test theo bảng<br>• Thực hành: thư viện Go phân tích dữ liệu cảm biến có test | • BLANK|
 | **Đăng: Trình bày lý thuyết sliding window** | **Tuần 2:** MLCV trên thiết bị biên–Dữ liệu cảm biến | • Đặc trưng cho tín hiệu cảm biến: cửa sổ trượt, thống kê | • Quy trình: thu thập dữ liệu, huấn luyện trên PC, chuyển mô hình xuống thiết bị<br>• Thực hành: ESP32 thu dữ liệu cảm biến và lưu thành tập dữ liệu có nhãn<br>• FFT|
+| **An: Hoàn thiện tầng Wifi** | **Tuần 4:** ESP32-Quản lý kết nối Wifi| • Event loop của Wifi, tự kết nối lại có backoff<br>• Wifi provisioning | • Cập nhật firmware qua mạng OTA<br>• mDNS|
