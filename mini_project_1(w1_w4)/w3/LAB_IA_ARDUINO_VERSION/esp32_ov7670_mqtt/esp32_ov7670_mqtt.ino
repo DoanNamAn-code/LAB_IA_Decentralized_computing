@@ -5,6 +5,7 @@
 #include "ring_buffer.h"
 #include "camera_config.h"
 #include "mqtt_connect.h"
+#include "person_ai.h"
 
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
 #include <esp_srp.h>
@@ -133,7 +134,43 @@ void get_camera_data(void *pvParameters) {
         vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
+void ai_inference_task(void* pvParameters) {
+    char json_payload[192];
 
+    while (true) {
+        // 1. Lấy 1 khung hình 160x120 Grayscale từ OV7670
+        camera_fb_t* fb = esp_camera_fb_get();
+        if (!fb) {
+            Serial.println("[CAM] Khong lay duoc frame!");
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue;
+        }
+
+        // 2. Tiền xử lý đổ thẳng vào Input Tensor của TFLM (< 1 ms)
+        uint32_t pre_us = person_ai_preprocess(fb->buf, fb->width, fb->height);
+
+        // 3. TRẢ BUFFER DMA NGAY LẬP TỨC trước khi chạy Invoke() (~200 ms)
+        //    giúp OV7670 không bao giờ bị nghẽn frame trong lúc AI đang tính
+        esp_camera_fb_return(fb);
+
+        // 4. Chạy suy luận INT8 trên Core 1
+        PersonDetectResult res = person_ai_invoke(pre_us);
+
+        if (res.ok) {
+            // 5. Đóng gói JSON (ví dụ: {"person":true,"score":0.844,"non_person":0.156,"pre_us":620,"infer_ms":195,"free_heap":81240})
+            person_ai_to_json(res, json_payload, sizeof(json_payload));
+            Serial.println(json_payload);
+
+            // 6. Gửi lên MQTT Broker (chỉ gửi khi MQTT đang kết nối)
+            if (mqttClient.connected()) {
+                mqttClient.publish("esp32/ov7670/person", json_payload);
+            }
+        }
+
+        // Nhường CPU cho Watchdog & các task khác (điều chỉnh tần suất chụp tại đây)
+        vTaskDelay(pdMS_TO_TICKS(150));
+    }
+}
 void setup() {
     Serial.begin(115200);
     delay(500);
@@ -147,7 +184,10 @@ void setup() {
     //     Serial.println("[MAIN] Dung chuong trinh do loi Camera!");
     //     return;
     // }
-
+    if (!person_ai_init()) {
+        Serial.println("[FATAL] Dung he thong do khong khoi tao duoc AI!");
+        while (true) { delay(1000); }
+    }
     // 2. Khởi tạo Wi-Fi Provisioning (tự dùng Wi-Fi cũ trong NVS nếu đã lưu)
     wifi_event_group = xEventGroupCreate();
     WiFi.onEvent(SysProvEvent);
@@ -215,6 +255,15 @@ void setup() {
     // mqtt_app_start();
     // xTaskCreatePinnedToCore(get_camera_data, "get_camera_data", 4096, &shared_buffer, 5, NULL, 1);
     // xTaskCreatePinnedToCore(mqtt_publish_task, "mqtt_publish_task", 4096, &shared_buffer, 4, NULL, 0);
+    xTaskCreatePinnedToCore(
+        ai_inference_task,
+        "AI_Task",
+        8192,     // Bắt buộc >= 8 KB vì TFLM Invoke() dùng nhiều Stack
+        nullptr,
+        1,        // Ưu tiên thấp hơn Wi-Fi/MQTT (Core 0)
+        nullptr,
+        1         // Ghim cứng trên Core 1
+    );
 }
 
 void loop() {
