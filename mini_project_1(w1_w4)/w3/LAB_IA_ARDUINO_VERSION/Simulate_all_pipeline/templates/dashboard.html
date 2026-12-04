@@ -25,11 +25,13 @@
     th { color: #94a3b8; background: #0f172a; }
     .tag-err { color: #f87171; font-weight: 700; }
     .tag-ok { color: #4ade80; font-weight: 700; }
+    .pill-mqtt { color: #38bdf8; font-weight: 600; }
+    .pill-http { color: #fbbf24; font-weight: 600; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h2>Edge–Cloud Collaborative AI Pipeline (Simulator)</h2>
+    <h2>Edge–Cloud Collaborative AI Pipeline (MQTT Telemetry + HTTP Photo)</h2>
     <div>
       <span id="bBroker" class="badge">Broker: ...</span>
       <span id="bEsp" class="badge">ESP32 Sim: ...</span>
@@ -47,22 +49,22 @@
   <div class="grid">
     <div class="card">
       <h3 style="margin-top:0;">PHOTOS + LABEL mới nhất</h3>
-      <img id="latestImg" src="" alt="Chưa có ảnh gửi qua HTTP (conf < 0.8 hoặc 5% random)" />
+      <img id="latestImg" src="" alt="Chưa có ảnh gửi qua HTTP" />
       <div id="latestMeta" style="margin-top:10px; font-size:13px; line-height:1.6;">Chưa có dữ liệu ảnh.</div>
     </div>
 
     <div class="card">
       <div class="kpis">
-        <div class="kpi"><div class="num" id="kTotal">0</div><div class="lbl">Tổng khung hình</div></div>
-        <div class="kpi"><div class="num" id="kHigh">0</div><div class="lbl">Edge tự xử lý (MQTT)</div></div>
-        <div class="kpi"><div class="num" id="kLow">0</div><div class="lbl">Server cứu viện (HTTP)</div></div>
+        <div class="kpi"><div class="num" id="kTotal">0</div><div class="lbl">Tổng sự kiện</div></div>
+        <div class="kpi"><div class="num" id="kMqtt">0</div><div class="lbl">Chỉ MQTT (Telemetry)</div></div>
+        <div class="kpi"><div class="num" id="kHttp">0</div><div class="lbl">MQTT + HTTP (Có ảnh)</div></div>
         <div class="kpi"><div class="num" id="kErr">0/5</div><div class="lbl">Hard Error chờ Distill</div></div>
       </div>
       <div style="overflow-x:auto;">
         <table>
           <thead>
             <tr>
-              <th>#</th><th>Giờ</th><th>Kênh</th><th>Edge (Conf)</th>
+              <th>#</th><th>Giờ</th><th>Giao thức</th><th>Quyết định</th><th>Edge (Conf)</th>
               <th>Large</th><th>Output</th><th>Solve (ms)</th>
               <th>Transfer (ms)</th><th>Bright</th><th>Sharp</th><th>Trạng thái</th>
             </tr>
@@ -95,8 +97,8 @@
         document.getElementById('bOta').textContent = 'OTA: ' + st.last_ota_event;
 
         document.getElementById('kTotal').textContent = data.stats.total;
-        document.getElementById('kHigh').textContent = data.stats.high_conf;
-        document.getElementById('kLow').textContent = data.stats.low_conf;
+        document.getElementById('kMqtt').textContent = data.stats.mqtt_only;
+        document.getElementById('kHttp').textContent = data.stats.with_http;
         document.getElementById('kErr').textContent = data.stats.pending_hard_errors + '/' + data.stats.distill_threshold;
 
         if (data.latest_photo) {
@@ -104,7 +106,7 @@
           document.getElementById('latestImg').src = '/photos/' + p.photo_file;
           document.getElementById('latestMeta').innerHTML =
             `<b>Final Label:</b> ${p.final_label} | <b>Edge:</b> ${p.edge_label} (${p.edge_conf}) | <b>Large:</b> ${p.large_label} (${p.large_conf})<br>` +
-            `<b>Bright:</b> ${p.photo_bright} | <b>Sharpness:</b> ${p.photo_sharpness} | <b>Transfer:</b> ${p.time_transfer_ms} ms`;
+            `<b>Bright:</b> ${p.photo_bright} | <b>Sharpness:</b> ${p.photo_sharpness} | <b>Photo Transfer:</b> ${p.time_transfer_ms} ms`;
         }
 
         const tbody = document.getElementById('tblBody');
@@ -112,10 +114,12 @@
           const statusTxt = e.need_distill
             ? '<span class="tag-err">HARD_ERROR</span>'
             : '<span class="tag-ok">OK</span>';
+          const trClass = e.transport === 'MQTT' ? 'pill-mqtt' : 'pill-http';
           return `<tr>
             <td>${e.id}</td>
             <td>${e.timestamp.slice(11)}</td>
-            <td>${e.channel}</td>
+            <td><span class="${trClass}">${e.transport}</span></td>
+            <td>${e.decision}</td>
             <td>${e.edge_label} (${e.edge_conf})</td>
             <td>${e.large_label}</td>
             <td><b>${e.final_label}</b></td>
